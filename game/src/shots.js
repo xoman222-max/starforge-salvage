@@ -119,8 +119,18 @@ export function stageShot(state, kind, audio, startGame) {
   // Launch a real game in ARCADE mode.
   startGame('arcade');
   if (kind === 'play') {
-    // Fight into wave 3 with a busy field, a live combo and a power-up on screen.
-    runUntil(state, pilot, silent, (s) => s.wave >= 3 && s.enemies.length >= 4 && s.combo >= 1, 60 * 150);
+    // Phase 1: fight into wave 4 and freeze on a busy field — several
+    // visible enemies plus incoming fire, a live combo and a power-up.
+    // (V1 only asked for wave 3 + 4 enemies counted, which included
+    // enemies still spawning off-screen, so the frame read sparse.)
+    const dense = (s) => s.wave >= 4 && s.combo >= 1
+      && s.enemies.filter((e) => e.y > 0 && e.y < VIEW_H).length >= 6
+      && s.ebullets.length >= 4;
+    runUntil(state, pilot, silent, dense, 60 * 240);
+    // Phase 2 (fallback): the V1 condition, if the dense frame never arrived.
+    if (state.scene === 'playing' && !dense(state)) {
+      runUntil(state, pilot, silent, (s) => s.wave >= 3 && s.enemies.length >= 4 && s.combo >= 1, 60 * 150);
+    }
     // Guarantee a power-up in frame for the shot.
     if (state.powerups.length === 0 && state.enemies.length > 0) {
       const e = state.enemies[0];
